@@ -1,2 +1,4 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 rootProject.name='Dominique'
+
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
