@@ -1,0 +1,64 @@
+<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Jarvis</title>
+<style>
+body{background:radial-gradient(ellipse at 50% 24%,#142345,#050916 55%);color:white;font:16px system-ui;margin:auto;max-width:440px;padding:24px;text-align:center;min-height:95vh}header{text-align:left;letter-spacing:5px;font-weight:bold}small{float:right;color:#76efeb;letter-spacing:2px}
+figure{width:min(44vw,22vh);aspect-ratio:1;margin:4vh auto;border-radius:50%;background:radial-gradient(circle at 34% 26%,#fff,#38ffff63 8%,transparent 42%),repeating-radial-gradient(ellipse at 30% 70%,transparent 0 6px,#ffffff35 7px,transparent 9px),linear-gradient(130deg,#08eeff,#06113c 50%,#be49ff);box-shadow:0 0 38px #5483ff75,inset 0 0 14px cyan,inset -8px -6px 20px violet}
+.live{animation:pulse .55s infinite alternate}@keyframes pulse{to{transform:scale(1.09);filter:brightness(1.6)}}h1{margin:0;font-size:30px}p{color:#c6cee8}button{background:#68f5fa;color:#071633;border:none;border-radius:30px;padding:16px;width:100%;font:bold 18px system-ui}section{text-align:left;background:#121a30;border:1px solid #304463;border-radius:18px;padding:18px;margin-top:24px}label{display:block;padding-top:16px}input{accent-color:cyan;width:19px;height:19px;vertical-align:middle}input:checked+span{text-decoration:line-through;color:#9daac7}progress{width:100%;accent-color:cyan;margin-top:15px}
+figure{width:min(30vw,16vh);margin:18px auto}body{padding:18px}section{margin-top:14px}form{display:flex;gap:6px}form input{background:#101a31;color:white;border:1px solid #53658b;border-radius:20px;padding:12px;min-width:0;flex:1;font-size:16px}button{width:auto;padding:12px;font-size:15px}nav button,#voice,#refresh{background:#173049;color:#97f4ff;font-size:14px;margin:6px 0}#voice{width:100%}#refresh{float:right;margin:0;padding:7px}a{color:#91ecff}#info:empty{display:none}#graph{display:flex;align-items:end;justify-content:space-between;text-align:center;font-size:12px}i{display:block;width:12px;margin:4px auto;background:linear-gradient(#69efff,#966fff);border-radius:8px}#card img{max-width:100%;max-height:160px;border-radius:10px}p{margin:10px 0;line-height:1.4}nav{display:flex;gap:6px;flex-wrap:wrap}</style><header>JARVIS <small><span id="clock"></span></small></header><figure></figure><h1>Bonjour</h1><p role=status>Prêt pour le test vocal.</p><form><input id="topic" required maxlength="120" placeholder="Dicte ou écris un sujet" aria-label="Sujet"><button>Explorer</button></form>
+<p><a href="https://chatgpt.com/" target="_blank" rel="noopener">Ouvrir ChatGPT ↗</a></p><nav><button>Onde pilote</button><button>Espace</button><button>IA</button></nav>
+<section id="info"></section>
+<section><button id="refresh" aria-label="Actualiser">↻</button><b><button id="city">Choisir ma ville</button></b><p id="weather">Recherche météo…</p><div id="graph"></div><p id="stamp"></p><a href="https://open-meteo.com/" target="_blank">Open-Meteo</a></section>
+<button id="voice">▶ Tester la voix</button><noscript>Ouvre ce fichier dans Chrome pour activer le bouton.</noscript>
+<section><small id=count></small><b>À faire</b><label><input type=checkbox> <span>Choisir ma ville</span></label><label><input type=checkbox> <span>Tester la voix</span></label><progress max=2 value=0></progress></section>
+<script>
+const q=s=>document.querySelector(s),boxes=[...document.querySelectorAll('input')];
+function update(){let n=boxes.filter(x=>x.checked).length;q('progress').value=n;q('#count').textContent=n+' / 2';try{localStorage.jarvis01=JSON.stringify(boxes.map(x=>x.checked))}catch{}}
+try{boxes.forEach((b,i)=>b.checked=JSON.parse(localStorage.jarvis01)[i])}catch{}
+document.onchange=update;update();
+let current;
+q('#voice').onclick=()=>say('Bonjour. Ici Jarvis. Tu m’entends ?');function say(words){
+const status=(msg,live=false)=>{q('p').textContent=msg;q('figure').classList.toggle('live',live)};
+const fail=()=>status('Voix indisponible. Essaie dans Chrome.');
+try{let s=window.speechSynthesis;s.cancel();let u=current=new SpeechSynthesisUtterance(words);u.lang='fr-FR';status('Démarrage…');let timer=setTimeout(()=>{if(current===u)fail()},8000);
+u.onstart=()=>{clearTimeout(timer);if(current===u)status('Lecture en cours…',true)};
+u.onend=u.onerror=e=>{clearTimeout(timer);if(current===u)e.type==='error'?fail():status('Prêt pour la suite.')};s.speak(u)}catch{fail()}
+}
+const time=d=>d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'});
+function tick(){q('#clock').textContent=time(new Date())}
+tick();setInterval(tick,15000);
+async function get(url){let c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{let r=await fetch(url,{signal:c.signal,credentials:'omit',cache:'no-store'});if(!r.ok)throw Error();return await r.json()}finally{clearTimeout(t)}}
+let city="";
+try{city=localStorage.town||""}catch{}
+q('#city').onclick=()=>{let value=prompt("Ville pour la météo",city)?.trim();if(value){city=value;try{localStorage.town=value}catch{}weather()}};
+async function weather(){
+if(!city){q('#weather').textContent="Sélectionne une ville pour voir les prévisions.";return}
+q('#city').textContent=city;
+let b=q('#refresh');if(b.disabled)return;b.disabled=true;
+try{
+q('#city').disabled=true;
+let [place]=(await get('https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name='+encodeURIComponent(city))).results;
+q('#city').textContent=place.name+' · '+place.country;
+let d=await get('https://api.open-meteo.com/v1/forecast?latitude='+place.latitude+'&longitude='+place.longitude+'&current=temperature_2m,wind_speed_10m&hourly=temperature_2m&forecast_days=2&timeformat=unixtime'),v=d.current,h=d.hourly,k=h.time.findIndex(t=>t>v.time),a=h.temperature_2m.slice(k,k+6);
+if(k<0||a.length!==6||!a.every(Number.isFinite)||!Number.isFinite(v.temperature_2m))throw Error();
+q('#weather').textContent=v.temperature_2m+' °C · Vent '+v.wind_speed_10m+' km/h';
+q('#graph').replaceChildren();for(let [j,n] of a.entries()){
+let el=document.createElement('div');el.textContent=Math.round(n)+'°';let bar=document.createElement('i');bar.style.height=12+36*(n-Math.min(...a))/Math.max(1,Math.max(...a)-Math.min(...a))+'px';el.append(bar,time(new Date(h.time[k+j]*1000)));q('#graph').append(el)}
+q('#stamp').textContent='Prévisions · relevé du modèle à '+time(new Date(v.time*1000))
+}catch{q('#weather').textContent='Météo indisponible · touche ↻ pour réessayer';q('#graph').replaceChildren();q('#stamp').textContent=''}finally{b.disabled=false;q('#city').disabled=false}}
+q('#refresh').onclick=weather;weather();setInterval(weather,900000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)weather()});
+let seq=0;
+async function explore(topic){
+if(!topic)return;let id=++seq,panel=q('#info');panel.textContent='Recherche…';q('#topic').value=topic;
+let name=({'ia':'Intelligence artificielle','onde pilote':'Théorie de De Broglie-Bohm'})[topic.toLowerCase()]||topic;
+let title=topic,body='',url='https://fr.wikipedia.org/wiki/Spécial:Recherche?search='+encodeURIComponent(name),pic;
+try{
+let data=await get('https://fr.wikipedia.org/w/api.php?origin=*&action=query&format=json&formatversion=2&generator=search&gsrlimit=1&gsrsearch='+encodeURIComponent(name)+'&prop=extracts%7Cpageimages%7Cinfo&inprop=url&exintro=1&explaintext=1&exsentences=2&piprop=thumbnail&pithumbsize=360');
+let item=data.query.pages[0];if(!item.extract)throw Error();title=item.title;body=item.extract;url=item.fullurl;pic=item.thumbnail?.source
+}catch{body=topic.toLowerCase()==='onde pilote'?'Dans la théorie de De Broglie et Bohm, chaque particule a une position précise. L’onde pilote guide son mouvement. Deux particules qui partent de positions différentes peuvent donc suivre des trajectoires différentes.':'Fiche indisponible. Essaie un autre sujet ou ouvre le lien ci-dessous.'}
+if(id!==seq)return;
+panel.innerHTML='<div id="card"><b></b><p></p><a target="_blank" rel="noopener">Wikipédia ↗</a></div><button id="stop">Arrêter la lecture</button>';
+q('#card b').textContent=title;q('#card p').textContent=body;q('#card a').href=url;
+if(pic){let img=new Image();img.src=pic;img.alt=title;q('#card').prepend(img,document.createElement('br'))}
+q('#stop').onclick=()=>{current=null;window.speechSynthesis?.cancel();q('figure').classList.remove('live');q('p').textContent='Lecture arrêtée'};say(body)}
+q('form').onsubmit=e=>{e.preventDefault();explore(q('#topic').value.trim())};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>explore(b.textContent))
+</script></html>
