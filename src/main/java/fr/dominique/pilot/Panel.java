@@ -36,7 +36,7 @@ public class Panel extends AppWidgetProvider {
  }
  public void onReceive(Context c,Intent i){
  refresh(c);
- if(!("reload".equals(i.getAction())||ACTION_APPWIDGET_UPDATE.equals(i.getAction())))return;
+ if(!("reload".equals(i.getAction())||AppWidgetManager.ACTION_APPWIDGET_UPDATE.equals(i.getAction())))return;
  SharedPreferences prefs=c.getSharedPreferences("prefs",0);
  String city=prefs.getString("city","");
  if(city.isEmpty())return;
